@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/data/data/com.termux/usr/bin/bash
 
 # --- 1. 보안 비밀번호 입력 ---
 passwd
@@ -115,6 +115,7 @@ function precmd() {
   fi
   ENDCHAR="${SYMBOL_COLOR}${SYMBOL}%f"
 }
+setopt PROMPT_SUBST
 PROMPT='${USER_COLOR}kowoo%f@%F{208}kowoo-termux%f %F{39}%~%f ${ENDCHAR} '
 
 # --- Alias 설정 ---
