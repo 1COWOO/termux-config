@@ -47,7 +47,7 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/too
 git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
 git clone https://github.com/zdharma-continuum/fast-syntax-highlighting.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/fast-syntax-highlighting
 
-# --- 7. Styling (Dracula & Font) ---
+# --- 7. Styling (One Dark & Font) ---
 mkdir -p ~/.termux
 cat <<EOF > ~/.termux/colors.properties
 # https://github.com/aaron-williamson/base16-alacritty/blob/master/colors/base16-onedark-256.yml
@@ -97,7 +97,7 @@ termux-reload-settings
 cat <<'EOF' > ~/.zshrc
 export ZSH="$HOME/.oh-my-zsh"
 ZSH_THEME="robbyrussell"
-plugins=(git fast-syntax-highlighting zsh-autosuggestions)
+plugins=(git zsh-autosuggestions fast-syntax-highlighting)
 
 source $ZSH/oh-my-zsh.sh
 
@@ -119,7 +119,7 @@ function precmd() {
   fi
   ENDCHAR="${SYMBOL_COLOR}${SYMBOL}%f"
 }
-PROMPT='${USER_COLOR}kowoo%f@%F{208}kowoo-termux%f %F{39}%~%f ${ENDCHAR} '
+setopt PROMPT='${USER_COLOR}kowoo%f@%F{208}kowoo-termux%f %F{39}%~%f ${ENDCHAR} '
 
 # --- Alias 설정 ---
 alias ls='eza --icons --group-directories-first'
