@@ -1,54 +1,79 @@
-#!/data/data/com.termux/usr/bin/bash
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
 
-# --- 1. 보안 비밀번호 입력 ---
-passwd
-# --- 2. [의존성 해결] 시스템 라이브러리 강제 업데이트 ---
-# curl 실행 시 라이브러리 심볼 에러를 방지하기 위해 최우선적으로 실행합니다.
-echo "라이브러리 의존성 복구 및 업데이트 시작..."
-apt update && apt full-upgrade -y -o Dpkg::Options::="--force-confnew"
+REPO_RAW="https://raw.githubusercontent.com/1COWOO/termux-config/main"
 
-echo "패키지 매니저 준비 중..."
+# --- 1. 초기 패키지 업데이트 ---
+echo "패키지 목록 갱신 및 시스템 업그레이드 중..."
+apt update
+apt full-upgrade -y
+
 pkg update -y
-pkg install -y dialog # 미러 선택기 실행을 위한 필수 패키지
+pkg install -y curl dialog
 
-# [추가] 1COWOO님의 리포지토리에서 미러 선택 도구 다운로드 및 실행
-echo "가장 빠른 미러 서버를 찾는 중..."
-curl -L "https://raw.githubusercontent.com/1COWOO/termux-config/main/termux-fastest-repo" -o $PREFIX/bin/termux-fastest-repo
-chmod +x $PREFIX/bin/termux-fastest-repo
+# --- 2. 미러 선택 ---
+echo "미러 선택 도구 다운로드 중..."
+FASTEST_REPO="$PREFIX/bin/termux-fastest-repo"
+curl -fL --retry 3 "$REPO_RAW/termux-fastest-repo" -o "$FASTEST_REPO"
 
-# 미러 선택기 실행 (사용자가 여기서 서버를 직접 선택합니다)
-termux-fastest-repo
+# 현재 미러 스크립트의 잘못된 dialog 옵션과 HTTP 오류 검사를 보정
+sed -i 's/ --and-widget//g' "$FASTEST_REPO"
+sed -i 's/curl -s -L --connect-timeout/curl -fsSL --connect-timeout/' "$FASTEST_REPO"
+chmod 700 "$FASTEST_REPO"
 
-# 선택된 미러를 기반으로 전체 업그레이드 진행
-echo "시스템 업그레이드 중..."
-pkg upgrade -y -o Dpkg::Options::="--force-confnew"
+"$FASTEST_REPO"
+pkg update -y
+pkg upgrade -y
 
-# --- 3. 필수 패키지 설치 ---
+# --- 3. 기본 도구 및 빌드 의존성 ---
 echo "필수 패키지 설치 중..."
-pkg install -y fastfetch git neovim termux-api zip openssh eza tur-repo glibc-repo tree wget termux-services bat tmux htop zoxide yazi dust duf net-tools tar procs python tealdeer zsh jq python-psutil
+pkg install -y \
+  termux-auth openssh \
+  fastfetch git neovim termux-api zip eza tur-repo glibc-repo \
+  tree wget termux-services bat tmux zoxide yazi dust duf net-tools \
+  tar procs python tealdeer zsh jq python-psutil \
+  patch build-essential autoconf automake libtool pkg-config ncurses
+
 pkg update -y
-pkg i glibc-runner python3.11 build-essential -y
+pkg install -y glibc-runner python3.11
 
-# --- 4. 파이썬 도구 설치 ---
-pip install trash-cli
-pip3.11 install thefuck
-tldr --update
-
-# --- 5. 기본 쉘 설정 ---
+# passwd는 termux-auth 설치 후 실행
+echo "Termux 비밀번호 설정..."
+passwd
 chsh -s zsh
 
-# --- 6. Oh My Zsh 및 플러그인 ---
-rm -rf ~/.oh-my-zsh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
-git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
-git clone https://github.com/zdharma-continuum/fast-syntax-highlighting.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/fast-syntax-highlighting
+# --- 4. Python 도구 ---
+PYTHON_TOOLS="$HOME/.local/venvs/termux-tools"
+python3.11 -m venv "$PYTHON_TOOLS"
+"$PYTHON_TOOLS/bin/python" -m pip install --upgrade pip
+"$PYTHON_TOOLS/bin/python" -m pip install trash-cli thefuck
+tldr --update
 
-# --- 7. Styling (One Dark & Font) ---
-mkdir -p ~/.termux
-cat <<EOF > ~/.termux/colors.properties
-# https://github.com/aaron-williamson/base16-alacritty/blob/master/colors/base16-onedark-256.yml
-# Base16 One dark
-# Daniel Pfeifer (http://github.com/purpleKarrot)
+# --- 5. Oh My Zsh 및 플러그인 ---
+rm -rf "$HOME/.oh-my-zsh"
+
+OMZ_INSTALLER="$PREFIX/tmp/oh-my-zsh-install.sh"
+curl -fL --retry 3 \
+  "https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh" \
+  -o "$OMZ_INSTALLER"
+sh "$OMZ_INSTALLER" --unattended
+rm -f "$OMZ_INSTALLER"
+
+ZSH_CUSTOM_DIR="$HOME/.oh-my-zsh/custom"
+mkdir -p "$ZSH_CUSTOM_DIR/plugins"
+
+git clone --depth 1 \
+  https://github.com/zsh-users/zsh-autosuggestions.git \
+  "$ZSH_CUSTOM_DIR/plugins/zsh-autosuggestions"
+
+git clone --depth 1 \
+  https://github.com/zdharma-continuum/fast-syntax-highlighting.git \
+  "$ZSH_CUSTOM_DIR/plugins/fast-syntax-highlighting"
+
+# --- 6. Termux 색상, 글꼴 및 특수 키 ---
+mkdir -p "$HOME/.termux"
+
+cat > "$HOME/.termux/colors.properties" <<'COLORS'
 foreground=#abb2bf
 background=#282c34
 cursor=#abb2bf
@@ -77,29 +102,33 @@ color18=#353b45
 color19=#3e4451
 color20=#565c64
 color21=#b6bdca
-EOF
+COLORS
 
-curl -L "https://github.com/1COWOO/termux-config/raw/refs/heads/main/font.ttf" -o ~/.termux/font.ttf
+curl -fL --retry 3 \
+  "$REPO_RAW/font.ttf" \
+  -o "$HOME/.termux/font.ttf"
 
-# --- 7-2. Termux 특수키 설정 ---
-echo "특수키 바 설정 중..."
-cat <<EOF > ~/.termux/termux.properties
+cat > "$HOME/.termux/termux.properties" <<'PROPERTIES'
 extra-keys = [['ESC','/','-','HOME','UP','END','PGUP'],['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN']]
-EOF
+PROPERTIES
+
 termux-reload-settings
 
-
-# --- 8. .zshrc 설정 파일 생성 ---
-cat <<'EOF' > ~/.zshrc
+# --- 7. Zsh 설정 ---
+cat > "$HOME/.zshrc" <<'ZSH'
+export PATH="$HOME/.local/venvs/termux-tools/bin:$PATH"
 export ZSH="$HOME/.oh-my-zsh"
+
 ZSH_THEME="robbyrussell"
 plugins=(git zsh-autosuggestions fast-syntax-highlighting)
 
-source $ZSH/oh-my-zsh.sh
+source "$ZSH/oh-my-zsh.sh"
 
-# --- 프롬프트 설정 (kowoo) ---
+setopt PROMPT_SUBST
+
 function precmd() {
-  local EXIT="$?"
+  local last_status=$?
+
   if [[ "$EUID" -eq 0 ]]; then
     USER_COLOR="%F{red}"
     SYMBOL="#"
@@ -108,17 +137,17 @@ function precmd() {
     SYMBOL="$"
   fi
 
-  if [[ $EXIT -eq 0 ]]; then
+  if [[ $last_status -eq 0 ]]; then
     SYMBOL_COLOR="%f"
   else
     SYMBOL_COLOR="%F{red}"
   fi
+
   ENDCHAR="${SYMBOL_COLOR}${SYMBOL}%f"
 }
-setopt PROMPT_SUBST
+
 PROMPT='${USER_COLOR}kowoo%f@%F{208}kowoo-termux%f %F{39}%~%f ${ENDCHAR} '
 
-# --- Alias 설정 ---
 alias ls='eza --icons --group-directories-first'
 alias ll='ls -l --git'
 alias la='ls -a'
@@ -126,23 +155,20 @@ alias l='ls --classify'
 alias lt='ls --tree'
 alias vi='nvim'
 
-# thefuck & zoxide 초기화
-eval $(TF_SHELL=zsh thefuck --alias)
+eval "$(TF_SHELL=zsh thefuck --alias)"
 eval "$(zoxide init zsh)"
 
-# trash-cli 설정
 alias trash-list='TRASH_VOLUMES=$PWD trash-list'
 alias trash-empty='TRASH_VOLUMES=$PWD trash-empty'
 alias trash-put='TRASH_VOLUMES=$PWD trash-put'
 alias trash-rm='TRASH_VOLUMES=$PWD trash-rm'
 alias trash-restore='trash-restore --trash-dir=$HOME/.local/share/Trash'
 
-# --- LS_COLORS 설정 ---
 export LS_COLORS="${LS_COLORS}:*.jar=32:*.dis=31:*.gz=38;5;208:*.xz=38;5;208:*.zip=38;5;208:di=38;5;220:fi=38;5;208:ln=38;5;208:ex=38;5;208:or=38;5;208:mi=38;5;208:so=38;5;208:pi=38;5;208:bd=38;5;208:cd=38;5;208:su=38;5;208:sg=38;5;208:tw=38;5;208:ow=38;5;208:st=38;5;208:ca=38;5;208"
-EOF
+ZSH
 
-# --- 8-2. .tmux.conf 설정 파일 생성 ---
-cat <<EOF > ~/.tmux.conf
+# --- 8. Tmux ---
+cat > "$HOME/.tmux.conf" <<'TMUX'
 set -g default-terminal "tmux-256color"
 unbind C-b
 set-option -g prefix C-a
@@ -158,33 +184,90 @@ bind -n M-Down select-pane -D
 set -g mouse on
 set -as terminal-features ",tmux-256color:RGB"
 set-window-option -g mode-keys vi
+TMUX
 
-EOF
+# --- 9. NvChad ---
+echo "NvChad 설치 중..."
+rm -rf "$HOME/.config/nvim" "$HOME/.local/share/nvim" "$HOME/.cache/nvim"
+git clone --depth 1 https://github.com/NvChad/starter "$HOME/.config/nvim"
 
-# --- 8-3. NvChad Starter 설치 및 커스텀 설정 ---
-echo "NvChad Starter 설치 중..."
-rm -rf ~/.config/nvim ~/.local/share/nvim ~/.cache/nvim
-git clone https://github.com/NvChad/starter ~/.config/nvim --depth 1
-
-mkdir -p ~/.config/nvim/lua
-cat <<'EOF' > ~/.config/nvim/lua/chadrc.lua
+mkdir -p "$HOME/.config/nvim/lua"
+cat > "$HOME/.config/nvim/lua/chadrc.lua" <<'LUA'
 ---@type ChadrcConfig
 local M = {}
 M.base46 = { theme = "onedark" }
 M.ui = { theme_toggle = { "onedark", "one_light" } }
 return M
-EOF
+LUA
 
-echo "NvChad 플러그인 동기화 중..."
 nvim --headless "+Lazy! sync" +qa
 
-# --- 9. 마무리 ---
-pkg upgrade -y
+# --- 10. Shizuku rish ---
+echo "Shizuku rish 설치 중..."
+curl -fL --retry 3 "$REPO_RAW/rish" \
+  -o "$PREFIX/bin/rish.new"
+curl -fL --retry 3 "$REPO_RAW/rish_shizuku.dex" \
+  -o "$PREFIX/bin/rish_shizuku.dex.new"
+
+chmod 700 "$PREFIX/bin/rish.new"
+mv -f "$PREFIX/bin/rish.new" "$PREFIX/bin/rish"
+mv -f "$PREFIX/bin/rish_shizuku.dex.new" "$PREFIX/bin/rish_shizuku.dex"
+
+# --- 11. 패치된 htop 빌드 및 설치 ---
+echo "htop 소스 다운로드 및 패치 중..."
+HTOP_DIR="$HOME/htop"
+git clone --depth 1 https://github.com/htop-dev/htop.git "$HTOP_DIR"
+
+curl -fL --retry 3 "$REPO_RAW/android-shizuku-htop.patch" \
+  -o "$HTOP_DIR/android-shizuku-htop.patch"
+
+(
+  cd "$HTOP_DIR" &&
+  patch --dry-run -p1 < android-shizuku-htop.patch &&
+  patch -p1 < android-shizuku-htop.patch &&
+  ./autogen.sh &&
+  ./configure --prefix="$PREFIX" &&
+  make -j"$(nproc)" &&
+  make install
+) || {
+  echo "htop 패치 또는 빌드 실패" >&2
+  exit 1
+}
+
+# --- 12. Shizuku 통계 수집기 및 실행 명령 ---
+cat > "$PREFIX/bin/start-htop" <<'HTOP'
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+
+if [[ -z "${TMUX:-}" ]]; then
+  exec tmux new-session -A -s htop "$PREFIX/bin/start-htop"
+fi
+
+if ! rish -c id >/dev/null; then
+  echo "Shizuku를 실행하고 Termux 권한을 허용한 뒤 다시 시도하세요." >&2
+  exit 1
+fi
+
+rish -c 'while :; do
+  cat /proc/stat > /data/local/tmp/stat
+  cat /proc/uptime > /data/local/tmp/uptime
+  cat /proc/loadavg > /data/local/tmp/loadavg
+  sleep 1
+done' </dev/null >/dev/null 2>&1 &
+
+collector_pid=$!
+cleanup() {
+  kill "$collector_pid" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+htop
+HTOP
+
+chmod 700 "$PREFIX/bin/start-htop"
 
 echo "===================================================="
-echo "      🚀 kowoo-termux 세팅이 모두 끝났습니다!       "
-echo "===================================================="
-echo " 1. Termux를 완전히 종료(Exit) 후 다시 여세요.      "
-echo " 2. SSH 접속은 'sshd' 입력 후 8022 포트로 하세요.    "
-echo " 3. 미러 변경이 필요하면 'termux-fastest-repo'를 입력하세요.   "
+echo "설정이 완료됐습니다."
+echo "Shizuku를 실행하고 Termux 권한을 허용한 뒤 start-htop을 실행하세요."
+echo "Termux:API 기능은 별도 Termux:API Android 앱도 필요합니다."
 echo "===================================================="
