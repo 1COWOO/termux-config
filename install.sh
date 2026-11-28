@@ -50,26 +50,37 @@ git clone https://github.com/zdharma-continuum/fast-syntax-highlighting.git ${ZS
 # --- 7. Styling (Dracula & Font) ---
 mkdir -p ~/.termux
 cat <<EOF > ~/.termux/colors.properties
-# Dracula Theme for Termux
-foreground: #f8f8f2
-cursor: #f8f8f2
-background: #282a36
-color0: #000000
-color1: #ff5555
-color2: #50fa7b
-color3: #f1fa8c
-color4: #bd93f9
-color5: #ff79c6
-color6: #8be9fd
-color7: #bfbfbf
-color8: #4d4d4d
-color9: #ff6e67
-color10: #5af78e
-color11: #f4f99d
-color12: #caa9fa
-color13: #ff92d0
-color14: #9aedfe
-color15: #e6e6e6
+# https://github.com/aaron-williamson/base16-alacritty/blob/master/colors/base16-onedark-256.yml
+# Base16 One dark
+# Daniel Pfeifer (http://github.com/purpleKarrot)
+foreground=#abb2bf
+background=#282c34
+cursor=#abb2bf
+
+color0=#282c34
+color1=#e06c75
+color2=#98c379
+color3=#e5c07b
+color4=#61afef
+color5=#c678dd
+color6=#56b6c2
+color7=#abb2bf
+
+color8=#545862
+color9=#e06c75
+color10=#98c379
+color11=#e5c07b
+color12=#61afef
+color13=#c678dd
+color14=#56b6c2
+color15=#c8ccd4
+
+color16=#d19a66
+color17=#be5046
+color18=#353b45
+color19=#3e4451
+color20=#565c64
+color21=#b6bdca
 EOF
 
 curl -L "https://github.com/1COWOO/termux-config/raw/refs/heads/main/font.ttf" -o ~/.termux/font.ttf
