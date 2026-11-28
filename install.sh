@@ -119,7 +119,7 @@ function precmd() {
   fi
   ENDCHAR="${SYMBOL_COLOR}${SYMBOL}%f"
 }
-setopt PROMPT='${USER_COLOR}kowoo%f@%F{208}kowoo-termux%f %F{39}%~%f ${ENDCHAR} '
+PROMPT='${USER_COLOR}kowoo%f@%F{208}kowoo-termux%f %F{39}%~%f ${ENDCHAR} '
 
 # --- Alias 설정 ---
 alias ls='eza --icons --group-directories-first'
