@@ -173,8 +173,8 @@ mkdir -p ~/.config/nvim/lua
 cat <<'EOF' > ~/.config/nvim/lua/chadrc.lua
 ---@type ChadrcConfig
 local M = {}
-M.base46 = { theme = "chadracula" }
-M.ui = { theme_toggle = { "chadracula", "one_light" } }
+M.base46 = { theme = "onedark" }
+M.ui = { theme_toggle = { "onedark", "one_light" } }
 return M
 EOF
 
