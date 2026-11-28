@@ -1,10 +1,7 @@
 #!/bin/bash
 
 # --- 1. 보안 비밀번호 입력 ---
-echo -n "사용할 Termux 비밀번호를 입력하세요: "
-read -s USER_PWD
-echo "" 
-
+passwd
 # --- 2. [의존성 해결] 시스템 라이브러리 강제 업데이트 ---
 # curl 실행 시 라이브러리 심볼 에러를 방지하기 위해 최우선적으로 실행합니다.
 echo "라이브러리 의존성 복구 및 업데이트 시작..."
@@ -37,8 +34,7 @@ pip install trash-cli
 pip3.11 install thefuck
 tldr --update
 
-# --- 5. 비밀번호 및 기본 쉘 설정 ---
-printf "$USER_PWD\n$USER_PWD\n" | passwd
+# --- 5. 기본 쉘 설정 ---
 chsh -s zsh
 
 # --- 6. Oh My Zsh 및 플러그인 ---
